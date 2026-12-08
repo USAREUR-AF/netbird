@@ -638,6 +638,8 @@ jobs:
           retention-days: 3
 
   release_ui_linux_arm64:
+    # Skip on forks: same reason as the `release` job above.
+    if: github.repository == 'netbirdio/netbird'
     # The UI links GTK4 and WebKitGTK 6.0 through cgo, and release_ui has no
     # arm64 C toolchain or libraries, so the Linux arm64 UI is built natively.
     # Pinned to 24.04, the oldest Ubuntu shipping GTK 4.14, to link against
@@ -762,6 +764,8 @@ jobs:
           retention-days: 3
 
   release_ui_gtk3:
+    # Skip on forks: same reason as the `release` job above.
+    if: github.repository == 'netbirdio/netbird'
     # Legacy GTK3/WebKit2GTK 4.1 UI build for distros without WebKitGTK 6.0
     # (Ubuntu 22.04, Debian 12, RHEL 9, Fedora <=39). Runs on ubuntu-22.04 so
     # the binary links against the oldest supported glibc.
