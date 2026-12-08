@@ -184,7 +184,6 @@ func (p *cacheTestPeer) start(t *testing.T, parent context.Context, mgmtAddr, si
 	if p.ageCheck > 0 {
 		e.mapAgeCheckInterval = p.ageCheck
 	}
-	e.ctx = ctx
 	e.dnsServer = &dns.MockServer{}
 	if entry != nil {
 		e.SetCachedStart(entry)

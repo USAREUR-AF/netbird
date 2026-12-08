@@ -324,7 +324,6 @@ func TestNetnsHelperPeer(t *testing.T) {
 		StatusRecorder: peer.NewRecorder("https://mgm"),
 		MapCache:       store,
 	}, MobileDependency{})
-	e.ctx = ctx
 	e.dnsServer = &dns.MockServer{}
 	for _, hook := range helperEngineHooks {
 		hook(e, &s)
