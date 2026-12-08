@@ -58,7 +58,10 @@ type PeerUpdateHandler struct {
 
 	// signResponse, when set, returns the response to send in place of each update
 	// (network map signed, goatnet documents attached). It runs after the
-	// certificate challenges are stamped, so the signature covers what is sent.
+	// certificate challenges are stamped, because it returns a copy: stamping
+	// afterwards would miss the response that is sent. The signature covers the
+	// network map only; the rest of the response, the challenges included, is
+	// not signed.
 	signResponse func(*proto.SyncResponse) (*proto.SyncResponse, error)
 	// refresh, when set, fires onRefresh: a connected peer's signed map is re-issued
 	// at this interval even when nothing changed, so its signed issue time stays recent.

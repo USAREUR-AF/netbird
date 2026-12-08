@@ -1144,7 +1144,8 @@ func (s *Server) sendInitialSync(ctx context.Context, peerKey wgtypes.Key, peer 
 	if stampCertificateChallenges(plainResp.Checks, s.challenger, peerKey) {
 		onChallengeStamped()
 	}
-	// Signed after the challenges are stamped, so the signature covers what the peer receives.
+	// Signed after the challenges are stamped: goatSyncResponse returns a copy, so the
+	// challenges must be in resp first. The signature covers the network map only.
 	signedResp, err := s.goatSyncResponse(peerKey, plainResp)
 	if err != nil {
 		log.WithContext(ctx).Errorf("failed to sign the network map for peer %s: %v", peerKey.String(), err)
