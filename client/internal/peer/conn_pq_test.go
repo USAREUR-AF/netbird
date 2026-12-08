@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"net"
 	"net/netip"
 	"strings"
 	"testing"
@@ -246,4 +247,50 @@ func TestConn_resetPresharedKey(t *testing.T) {
 
 	assert.Nil(t, newConn(fakePQ{ok: false}, false).resetPresharedKey(), "non-strict mode keeps the previous behavior")
 	assert.Nil(t, newConn(nil, true).resetPresharedKey(), "without ML-KEM there is no sentinel to install")
+}
+
+// pskRecordingWGIface records the preshared key of each peer update.
+type pskRecordingWGIface struct {
+	stubWGIface
+	psks []*wgtypes.Key
+}
+
+func (r *pskRecordingWGIface) UpdatePeer(_ string, _ []netip.Prefix, _ time.Duration, _ *net.UDPAddr, psk *wgtypes.Key) error {
+	r.psks = append(r.psks, psk)
+	return nil
+}
+
+// TestConn_PrimeEndpoint_PQ covers the endpoint primed from the cached network map: with a
+// derived PQ PSK it programs that PSK, not the classical key, in either mode; before one
+// exists, strict mode programs the sentinel.
+func TestConn_PrimeEndpoint_PQ(t *testing.T) {
+	derivedPSK, err := wgtypes.GenerateKey()
+	require.NoError(t, err)
+	nbPSK, err := wgtypes.GenerateKey()
+	require.NoError(t, err)
+	sentinel, err := wgtypes.GenerateKey()
+	require.NoError(t, err)
+	addr := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 10), Port: 51820}
+
+	prime := func(pq fakePQ, strict bool) *wgtypes.Key {
+		iface := &pskRecordingWGIface{}
+		wg := WgConfig{RemoteKey: "LLHf3Ma6z6mdLbriAJbqhX7+nM/B71lgw2+91q3LfhU=", WgInterface: iface, PreSharedKey: &nbPSK}
+		c := &Conn{
+			Log:                 log.WithField("peer", "pq-prime-test"),
+			config:              ConnConfig{Key: wg.RemoteKey, WgConfig: wg, PQ: pq, PQStrict: strict},
+			pqStrictSentinelKey: &sentinel,
+			endpointUpdater:     NewEndpointUpdater(log.WithField("peer", "pq-prime-test"), wg, true),
+		}
+		require.NoError(t, c.PrimeEndpoint(addr))
+		require.Len(t, iface.psks, 1)
+		require.NotNil(t, iface.psks[0])
+		return iface.psks[0]
+	}
+
+	for _, strict := range []bool{false, true} {
+		assert.Equal(t, derivedPSK, *prime(fakePQ{psk: derivedPSK, ok: true}, strict),
+			"a derived PQ PSK must be programmed (strict=%v)", strict)
+	}
+	assert.Equal(t, sentinel, *prime(fakePQ{ok: false}, true), "strict mode before a PSK: the sentinel")
+	assert.Equal(t, nbPSK, *prime(fakePQ{ok: false}, false), "non-strict before a PSK: the classical key")
 }

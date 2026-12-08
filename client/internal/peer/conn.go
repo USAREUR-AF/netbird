@@ -468,6 +468,9 @@ func (conn *Conn) SetOnDirectEndpoint(handler func(remoteWireGuardKey string, en
 // when ICE or relay has already configured the peer. A later ICE or relay connection
 // replaces the endpoint as usual.
 func (conn *Conn) PrimeEndpoint(endpoint *net.UDPAddr) error {
+	// Read the PQ PSK before conn.mu to keep the lock order conn.mu -> manager.
+	pqPSK, _ := conn.pqPSK()
+
 	conn.mu.Lock()
 	defer conn.mu.Unlock()
 
@@ -475,7 +478,7 @@ func (conn *Conn) PrimeEndpoint(endpoint *net.UDPAddr) error {
 		return nil
 	}
 	conn.Log.Infof("configure WireGuard endpoint from the cached network map: %s", endpoint)
-	return conn.endpointUpdater.SwitchWGEndpoint(endpoint, conn.presharedKey(nil, nil))
+	return conn.endpointUpdater.SwitchWGEndpoint(endpoint, conn.presharedKey(nil, pqPSK))
 }
 
 // SetOnDisconnected sets a handler function to be triggered by Conn when a connection to a remote disconnected
