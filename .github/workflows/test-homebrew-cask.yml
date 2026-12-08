@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   install-uninstall:
+    # Fork: run only on dispatch; Homebrew refuses the untrusted tap netbirdio/tap, which fails upstream's own runs the same way.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-latest
     timeout-minutes: 20
     steps:

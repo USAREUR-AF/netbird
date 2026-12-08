@@ -7,6 +7,8 @@ on:
 
 jobs:
   check-proto-versions:
+    # Fork: skipped on upstream syncs, whose generated files are upstream's own (the same check fails on upstream's v0.71.2..v0.85.0 range).
+    if: ${{ !startsWith(github.head_ref, 'sync/') && !startsWith(github.head_ref, 'sync-upstream-') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check for proto tool version changes
