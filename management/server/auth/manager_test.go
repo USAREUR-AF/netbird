@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/netbirdio/netbird/idp/dex"
 	"github.com/netbirdio/netbird/management/server/auth"
 	"github.com/netbirdio/netbird/management/server/store"
 	"github.com/netbirdio/netbird/management/server/types"
@@ -46,7 +47,7 @@ func TestAuthManager_GetAccountInfoFromPAT(t *testing.T) {
 			},
 		}},
 	}
-
+	//nolint:staticcheck
 	err = store.SaveAccount(context.Background(), account)
 	if err != nil {
 		t.Fatalf("Error when saving account: %s", err)
@@ -86,7 +87,7 @@ func TestAuthManager_MarkPATUsed(t *testing.T) {
 			},
 		}},
 	}
-
+	//nolint:staticcheck
 	err = store.SaveAccount(context.Background(), account)
 	if err != nil {
 		t.Fatalf("Error when saving account: %s", err)
@@ -124,7 +125,7 @@ func TestAuthManager_EnsureUserAccessByJWTGroups(t *testing.T) {
 		}},
 		Settings: &types.Settings{},
 	}
-
+	//nolint:staticcheck
 	err = store.SaveAccount(context.Background(), account)
 	if err != nil {
 		t.Fatalf("Error when saving account: %s", err)
@@ -164,6 +165,7 @@ func TestAuthManager_EnsureUserAccessByJWTGroups(t *testing.T) {
 
 	t.Run("JWT groups enabled without claim name", func(t *testing.T) {
 		account.Settings.JWTGroupsEnabled = true
+		//nolint:staticcheck
 		err := store.SaveAccount(context.Background(), account)
 		require.NoError(t, err, "save account failed")
 
@@ -175,6 +177,7 @@ func TestAuthManager_EnsureUserAccessByJWTGroups(t *testing.T) {
 	t.Run("JWT groups enabled without allowed groups", func(t *testing.T) {
 		account.Settings.JWTGroupsEnabled = true
 		account.Settings.JWTGroupsClaimName = "idp-groups"
+		//nolint:staticcheck
 		err := store.SaveAccount(context.Background(), account)
 		require.NoError(t, err, "save account failed")
 
@@ -187,6 +190,7 @@ func TestAuthManager_EnsureUserAccessByJWTGroups(t *testing.T) {
 		account.Settings.JWTGroupsEnabled = true
 		account.Settings.JWTGroupsClaimName = "idp-groups"
 		account.Settings.JWTAllowGroups = []string{"group1"}
+		//nolint:staticcheck
 		err := store.SaveAccount(context.Background(), account)
 		require.NoError(t, err, "save account failed")
 
@@ -200,11 +204,51 @@ func TestAuthManager_EnsureUserAccessByJWTGroups(t *testing.T) {
 		account.Settings.JWTGroupsEnabled = true
 		account.Settings.JWTGroupsClaimName = "idp-groups"
 		account.Settings.JWTAllowGroups = []string{"not-a-group"}
+		//nolint:staticcheck
 		err := store.SaveAccount(context.Background(), account)
 		require.NoError(t, err, "save account failed")
 
 		_, err = manager.EnsureUserAccessByJWTGroups(context.Background(), userAuth, token)
 		require.Error(t, err, "ensure user access is not in allowed groups")
+	})
+
+	t.Run("Local embedded-Dex user is exempt from JWT allow-groups", func(t *testing.T) {
+		account.Settings.JWTGroupsEnabled = true
+		account.Settings.JWTGroupsClaimName = "idp-groups"
+		account.Settings.JWTAllowGroups = []string{"not-a-group"}
+		//nolint:staticcheck
+		err := store.SaveAccount(context.Background(), account)
+		require.NoError(t, err, "save account failed")
+
+		// Local Dex users have a "local" connector encoded in their user ID.
+		localUserAuth := nbauth.UserAuth{
+			AccountId: account.Id,
+			Domain:    domain,
+			UserId:    dex.EncodeDexUserID("local-owner", "local"),
+		}
+
+		localUserAuth, err = manager.EnsureUserAccessByJWTGroups(context.Background(), localUserAuth, token)
+		require.NoError(t, err, "local user must not be locked out by JWT allow-groups (issue #5337)")
+		require.Len(t, localUserAuth.Groups, 0, "JWT groups must not be evaluated for local users")
+	})
+
+	t.Run("Federated embedded-Dex user is still subject to JWT allow-groups", func(t *testing.T) {
+		account.Settings.JWTGroupsEnabled = true
+		account.Settings.JWTGroupsClaimName = "idp-groups"
+		account.Settings.JWTAllowGroups = []string{"not-a-group"}
+		//nolint:staticcheck
+		err := store.SaveAccount(context.Background(), account)
+		require.NoError(t, err, "save account failed")
+
+		// A federated user (non-"local" connector) must remain restricted.
+		fedUserAuth := nbauth.UserAuth{
+			AccountId: account.Id,
+			Domain:    domain,
+			UserId:    dex.EncodeDexUserID("entra-user", "entra"),
+		}
+
+		_, err = manager.EnsureUserAccessByJWTGroups(context.Background(), fedUserAuth, token)
+		require.Error(t, err, "federated user must still be restricted by JWT allow-groups")
 	})
 }
 

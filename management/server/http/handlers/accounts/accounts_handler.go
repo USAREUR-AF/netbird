@@ -127,7 +127,7 @@ func (h *handler) validateNetworkRange(ctx context.Context, accountID, userID st
 }
 
 func (h *handler) validateCapacity(ctx context.Context, accountID, userID string, prefix netip.Prefix) error {
-	peers, err := h.accountManager.GetPeers(ctx, accountID, userID, "", "")
+	peers, err := h.accountManager.GetPeers(ctx, accountID, userID, "", "", "")
 	if err != nil {
 		return status.Errorf(status.Internal, "get peer count: %v", err)
 	}
@@ -152,7 +152,7 @@ func calculateMaxHosts(prefix netip.Prefix) int64 {
 
 	maxHosts := int64(1) << hostBits
 	if prefix.Addr().Is4() {
-		maxHosts -= 2 // network and broadcast addresses
+		maxHosts -= 3 // network, client DNS resolver and broadcast addresses
 	}
 
 	return maxHosts
@@ -241,6 +241,9 @@ func (h *handler) updateAccountRequestSettings(req api.PutApiAccountsAccountIdJS
 			FlowGroups:               req.Settings.Extra.NetworkTrafficLogsGroups,
 			FlowPacketCounterEnabled: req.Settings.Extra.NetworkTrafficPacketCounterEnabled,
 		}
+		if req.Settings.Extra.UserEmailMappingEnabled != nil {
+			returnSettings.Extra.UserEmailMappingEnabled = *req.Settings.Extra.UserEmailMappingEnabled
+		}
 	}
 
 	if req.Settings.JwtGroupsEnabled != nil {
@@ -282,6 +285,33 @@ func (h *handler) updateAccountRequestSettings(req api.PutApiAccountsAccountIdJS
 	}
 	if req.Settings.Ipv6EnabledGroups != nil {
 		returnSettings.IPv6EnabledGroups = *req.Settings.Ipv6EnabledGroups
+	}
+	if req.Settings.MetricsPushEnabled != nil {
+		returnSettings.MetricsPushEnabled = *req.Settings.MetricsPushEnabled
+	}
+	if req.Settings.PqMlkemMode != nil {
+		if !req.Settings.PqMlkemMode.Valid() {
+			return nil, status.Errorf(status.InvalidArgument, "invalid pq_mlkem_mode %q", *req.Settings.PqMlkemMode)
+		}
+		returnSettings.PQMLKEMMode = types.PQMLKEMMode(*req.Settings.PqMlkemMode)
+	}
+	if req.Settings.PeerHostnameCollisionRejected != nil {
+		returnSettings.PeerHostnameCollisionRejected = *req.Settings.PeerHostnameCollisionRejected
+	}
+	if req.Settings.AgentNetworkOnly != nil {
+		returnSettings.AgentNetworkOnly = *req.Settings.AgentNetworkOnly
+	}
+	if req.Settings.DashboardFeatures != nil {
+		returnSettings.DashboardFeatures = &types.DashboardFeatures{
+			AgentNetwork: req.Settings.DashboardFeatures.AgentNetwork,
+		}
+	}
+
+	if returnSettings.AgentNetworkOnly &&
+		(returnSettings.DashboardFeatures == nil ||
+			returnSettings.DashboardFeatures.AgentNetwork == nil ||
+			!*returnSettings.DashboardFeatures.AgentNetwork) {
+		return nil, status.Errorf(status.InvalidArgument, "agent network only mode requires dashboard_features.agent_network to be enabled")
 	}
 
 	return returnSettings, nil
@@ -413,9 +443,13 @@ func toAccountResponse(accountID string, settings *types.Settings, meta *types.A
 		AutoUpdateVersion:               &settings.AutoUpdateVersion,
 		AutoUpdateAlways:                &settings.AutoUpdateAlways,
 		Ipv6EnabledGroups:               &settings.IPv6EnabledGroups,
+		MetricsPushEnabled:              &settings.MetricsPushEnabled,
+		PeerHostnameCollisionRejected:   &settings.PeerHostnameCollisionRejected,
+		AgentNetworkOnly:                &settings.AgentNetworkOnly,
 		EmbeddedIdpEnabled:              &settings.EmbeddedIdpEnabled,
 		LocalAuthDisabled:               &settings.LocalAuthDisabled,
 		LocalMfaEnabled:                 &settings.LocalMfaEnabled,
+		PqMlkemMode:                     toAPIPQMLKEMMode(settings.PQMLKEMMode),
 	}
 
 	if settings.NetworkRange.IsValid() {
@@ -425,6 +459,11 @@ func toAccountResponse(accountID string, settings *types.Settings, meta *types.A
 	if settings.NetworkRangeV6.IsValid() {
 		networkRangeV6Str := settings.NetworkRangeV6.String()
 		apiSettings.NetworkRangeV6 = &networkRangeV6Str
+	}
+	if settings.DashboardFeatures != nil {
+		apiSettings.DashboardFeatures = &api.AccountDashboardFeatures{
+			AgentNetwork: settings.DashboardFeatures.AgentNetwork,
+		}
 	}
 
 	apiOnboarding := api.AccountOnboarding{
@@ -439,6 +478,7 @@ func toAccountResponse(accountID string, settings *types.Settings, meta *types.A
 			NetworkTrafficLogsEnabled:          settings.Extra.FlowEnabled,
 			NetworkTrafficLogsGroups:           settings.Extra.FlowGroups,
 			NetworkTrafficPacketCounterEnabled: settings.Extra.FlowPacketCounterEnabled,
+			UserEmailMappingEnabled:            &settings.Extra.UserEmailMappingEnabled,
 		}
 	}
 
@@ -451,4 +491,12 @@ func toAccountResponse(accountID string, settings *types.Settings, meta *types.A
 		DomainCategory: meta.DomainCategory,
 		Onboarding:     apiOnboarding,
 	}
+}
+
+func toAPIPQMLKEMMode(mode types.PQMLKEMMode) *api.AccountSettingsPqMlkemMode {
+	if mode == "" {
+		mode = types.PQMLKEMModeOff
+	}
+	apiMode := api.AccountSettingsPqMlkemMode(mode)
+	return &apiMode
 }

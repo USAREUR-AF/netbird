@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"net/netip"
 	"sync"
 	"time"
 
@@ -20,11 +19,8 @@ import (
 
 	"github.com/netbirdio/netbird/client/iface/bufsize"
 	"github.com/netbirdio/netbird/client/iface/wgaddr"
+	"github.com/netbirdio/netbird/client/internal/stunutil"
 )
-
-// FilterFn is a function that filters out candidates based on the address.
-// If it returns true, the address is to be filtered. It also returns the prefix of matching route.
-type FilterFn func(address netip.Addr) (bool, netip.Prefix, error)
 
 // UniversalUDPMuxDefault handles STUN and TURN servers packets by wrapping the original UDPConn
 // It then passes packets to the UDPMux that does the actual connection muxing.
@@ -43,7 +39,6 @@ type UniversalUDPMuxParams struct {
 	UDPConn               net.PacketConn
 	XORMappedAddrCacheTTL time.Duration
 	Net                   transport.Net
-	FilterFn              FilterFn
 	WGAddress             wgaddr.Address
 	MTU                   uint16
 }
@@ -65,11 +60,10 @@ func NewUniversalUDPMuxDefault(params UniversalUDPMuxParams) *UniversalUDPMuxDef
 	// wrap UDP connection, process server reflexive messages
 	// before they are passed to the UDPMux connection handler (connWorker)
 	m.params.UDPConn = &UDPConn{
-		PacketConn: params.UDPConn,
-		mux:        m,
-		logger:     params.Logger,
-		filterFn:   params.FilterFn,
-		address:    params.WGAddress,
+		conn:    params.UDPConn,
+		mux:     m,
+		logger:  params.Logger,
+		address: params.WGAddress,
 	}
 
 	udpMuxParams := Params{
@@ -115,82 +109,97 @@ func (m *UniversalUDPMuxDefault) ReadFromConn(ctx context.Context) {
 	}
 }
 
-// UDPConn is a wrapper around UDPMux conn that overrides ReadFrom and handles STUN/TURN packets
+// UDPConn is a wrapper around UDPMux conn that overrides WriteTo to drop packets destined for the overlay subnet.
+// The underlying socket can be replaced, so the mux and everything holding it outlive a rebind of the
+// WireGuard sockets.
 type UDPConn struct {
-	net.PacketConn
-	mux      *UniversalUDPMuxDefault
-	logger   logging.LeveledLogger
-	filterFn FilterFn
-	// TODO: reset cache on route changes
-	addrCache sync.Map
-	address   wgaddr.Address
+	mu      sync.RWMutex
+	conn    net.PacketConn
+	mux     *UniversalUDPMuxDefault
+	logger  logging.LeveledLogger
+	address wgaddr.Address
 }
 
 // GetPacketConn returns the underlying PacketConn
 func (u *UDPConn) GetPacketConn() net.PacketConn {
-	return u.PacketConn
+	u.mu.RLock()
+	defer u.mu.RUnlock()
+	return u.conn
+}
+
+func (u *UDPConn) setPacketConn(conn net.PacketConn) {
+	u.mu.Lock()
+	u.conn = conn
+	u.mu.Unlock()
 }
 
 func (u *UDPConn) WriteTo(b []byte, addr net.Addr) (int, error) {
-	if u.filterFn == nil {
-		return u.PacketConn.WriteTo(b, addr)
+	udpAddr, ok := addr.(*net.UDPAddr)
+	if !ok {
+		return u.GetPacketConn().WriteTo(b, addr)
 	}
-
-	if isRouted, found := u.addrCache.Load(addr.String()); found {
-		return u.handleCachedAddress(isRouted.(bool), b, addr)
-	}
-
-	return u.handleUncachedAddress(b, addr)
-}
-
-func (u *UDPConn) handleCachedAddress(isRouted bool, b []byte, addr net.Addr) (int, error) {
-	if isRouted {
-		return 0, fmt.Errorf("address %s is part of a routed network, refusing to write", addr)
-	}
-	return u.PacketConn.WriteTo(b, addr)
-}
-
-func (u *UDPConn) handleUncachedAddress(b []byte, addr net.Addr) (int, error) {
-	if err := u.performFilterCheck(addr); err != nil {
-		return 0, err
-	}
-	return u.PacketConn.WriteTo(b, addr)
-}
-
-func (u *UDPConn) performFilterCheck(addr net.Addr) error {
-	host, err := getHostFromAddr(addr)
-	if err != nil {
-		log.Errorf("Failed to get host from address %s: %v", addr, err)
-		return nil
-	}
-
-	a, err := netip.ParseAddr(host)
-	if err != nil {
-		log.Errorf("Failed to parse address %s: %v", addr, err)
-		return nil
-	}
-
-	if u.address.Network.Contains(a) {
+	dst := udpAddr.AddrPort().Addr().Unmap()
+	if (u.address.Network.IsValid() && u.address.Network.Contains(dst)) || (u.address.IPv6Net.IsValid() && u.address.IPv6Net.Contains(dst)) {
 		log.Warnf("address %s is part of the NetBird network %s, refusing to write", addr, u.address)
-		return fmt.Errorf("address %s is part of the NetBird network %s, refusing to write", addr, u.address)
+		return 0, fmt.Errorf("address %s is part of the NetBird network %s, refusing to write", addr, u.address)
 	}
-
-	if isRouted, prefix, err := u.filterFn(a); err != nil {
-		log.Errorf("Failed to check if address %s is routed: %v", addr, err)
-	} else {
-		u.addrCache.Store(addr.String(), isRouted)
-		if isRouted {
-			// Extra log, as the error only shows up with ICE logging enabled
-			log.Infof("address %s is part of routed network %s, refusing to write", addr, prefix)
-			return fmt.Errorf("address %s is part of routed network %s, refusing to write", addr, prefix)
-		}
-	}
-	return nil
+	return u.GetPacketConn().WriteTo(b, addr)
 }
 
-func getHostFromAddr(addr net.Addr) (string, error) {
-	host, _, err := net.SplitHostPort(addr.String())
-	return host, err
+func (u *UDPConn) ReadFrom(b []byte) (int, net.Addr, error) {
+	return u.GetPacketConn().ReadFrom(b)
+}
+
+func (u *UDPConn) Close() error {
+	return u.GetPacketConn().Close()
+}
+
+func (u *UDPConn) LocalAddr() net.Addr {
+	return u.GetPacketConn().LocalAddr()
+}
+
+func (u *UDPConn) SetDeadline(t time.Time) error {
+	return u.GetPacketConn().SetDeadline(t)
+}
+
+func (u *UDPConn) SetReadDeadline(t time.Time) error {
+	return u.GetPacketConn().SetReadDeadline(t)
+}
+
+func (u *UDPConn) SetWriteDeadline(t time.Time) error {
+	return u.GetPacketConn().SetWriteDeadline(t)
+}
+
+// UpdateConn points the mux at a new socket, keeping its registered ICE
+// connections. Used when the WireGuard sockets it shares are reopened.
+func (m *UniversalUDPMuxDefault) UpdateConn(conn net.PacketConn) {
+	// The swap and the invalidation are one step under the lock sendSTUN
+	// takes, so a request sent on the new socket keeps its mapping.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if wrapped, ok := m.params.UDPConn.(*UDPConn); ok {
+		wrapped.setPacketConn(conn)
+	}
+
+	m.forgetMappingsLocked()
+}
+
+// ForgetMappings drops the server-reflexive mappings after the host moved to
+// another network, so the next ICE gathering asks the STUN servers again.
+func (m *UniversalUDPMuxDefault) ForgetMappings() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.forgetMappingsLocked()
+}
+
+// forgetMappingsLocked drops the mappings learned on the previous network and
+// releases whoever waits on them. The caller holds m.mu.
+func (m *UniversalUDPMuxDefault) forgetMappingsLocked() {
+	for server, mapped := range m.xorMappedMap {
+		mapped.closeWaiters()
+		delete(m.xorMappedMap, server)
+	}
 }
 
 // GetSharedConn returns the shared udp conn
@@ -222,6 +231,13 @@ func (m *UniversalUDPMuxDefault) HandleSTUNMessage(msg *stun.Message, addr net.A
 	udpAddr, ok := addr.(*net.UDPAddr)
 	if !ok {
 		// message about this err will be logged in the UDPMux
+		return nil
+	}
+
+	src := udpAddr.AddrPort().Addr().Unmap()
+	wg := m.params.WGAddress
+	if (wg.Network.IsValid() && wg.Network.Contains(src)) || (wg.IPv6Net.IsValid() && wg.IPv6Net.Contains(src)) {
+		log.Debugf("dropping STUN message from overlay source %s", udpAddr)
 		return nil
 	}
 
@@ -257,13 +273,13 @@ func (m *UniversalUDPMuxDefault) handleXORMappedResponse(stunAddr *net.UDPAddr, 
 		return fmt.Errorf("no XOR address mapping")
 	}
 
-	var addr stun.XORMappedAddress
-	if err := addr.GetFrom(msg); err != nil {
+	addr, err := stunutil.ParseXORMappedAddress(msg)
+	if err != nil {
 		return err
 	}
 
 	m.xorMappedMap[stunAddr.String()] = mappedAddr
-	mappedAddr.SetAddr(&addr)
+	mappedAddr.SetAddr(addr)
 
 	return nil
 }

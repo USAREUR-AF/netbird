@@ -1,3 +1,5 @@
+//go:build privileged
+
 package internal
 
 // A test harness that runs each peer as its own process in its own Linux
