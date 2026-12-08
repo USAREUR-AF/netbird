@@ -103,10 +103,9 @@ func KeyID(pub ed25519.PublicKey) string {
 	return "ed25519-" + hex.EncodeToString(sum[:8])
 }
 
+// signedBytes returns Domain, a zero byte, then envelope: the bytes the signature covers.
 func signedBytes(envelope []byte) []byte {
-	out := make([]byte, 0, len(Domain)+1+len(envelope))
-	out = append(out, Domain...)
-	out = append(out, 0)
+	out := append([]byte(Domain), 0)
 	return append(out, envelope...)
 }
 

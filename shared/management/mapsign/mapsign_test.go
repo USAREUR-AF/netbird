@@ -215,3 +215,16 @@ func TestKeyAndTrustFiles(t *testing.T) {
 func mustB64(k ed25519.PublicKey) string {
 	return base64.StdEncoding.EncodeToString(k)
 }
+
+// The signed bytes are the domain string, one zero byte and the envelope, in
+// that order; a verifier in another codebase rebuilds them the same way.
+func TestSignedBytesLayout(t *testing.T) {
+	env := []byte(`{"goatnet_id":"g"}`)
+	require.Equal(t, append([]byte("goat-network-map-v1\x00"), env...), signedBytes(env))
+	require.Equal(t, []byte("goat-network-map-v1\x00"), signedBytes(nil))
+
+	// Two results never share a backing array.
+	a, b := signedBytes([]byte("a")), signedBytes([]byte("b"))
+	a[0] = 'X'
+	require.Equal(t, byte('g'), b[0])
+}
