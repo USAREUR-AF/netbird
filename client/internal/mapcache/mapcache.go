@@ -84,8 +84,8 @@ type Entry struct {
 	ManagementURL string `json:"management_url"`
 	PeerKey       string `json:"peer_key"`
 
-	// Login is a LoginResponse in protobuf wire form, with the relay token
-	// removed. It carries the peer config, the signal and relay URLs, and
+	// Login is a LoginResponse in protobuf wire form, with the relay, flow and
+	// signal/relay auth tokens and the TURN credentials removed. It carries the peer config, the signal and relay URLs, and
 	// the posture checks.
 	Login []byte `json:"login"`
 	// NetworkMap is the last applied NetworkMap in protobuf wire form. Empty
@@ -597,6 +597,9 @@ func stripSecrets(resp *mgmProto.LoginResponse) *mgmProto.LoginResponse {
 	for _, t := range out.GetNetbirdConfig().GetTurns() {
 		t.User = ""
 		t.Password = ""
+	}
+	if c := out.GetNetbirdConfig(); c != nil {
+		c.AuthToken = nil
 	}
 	return out
 }
