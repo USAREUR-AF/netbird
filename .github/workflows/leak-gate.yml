@@ -11,7 +11,13 @@
 # needle itself and the matched line are never printed.
 #
 # The scanner lives in goatcore (.github/leak-gate/scan-diff.py) and is taken
-# from its main branch; this repository carries only this file.
+# from its main branch; this repository carries this file and the choice of
+# scan base below.
+#
+# A pull request that merges an upstream NetBird release is scanned over that
+# release's tag, not over the fork's base: the gate answers for what the fork
+# adds, not for the lines upstream wrote (.github/leak-gate/upstream-base.sh,
+# tested by test-upstream-base.sh).
 #
 # pull_request_target runs this file as it is on the default branch, with the
 # secret, also for pull requests from forks. The pull request's commits are
@@ -70,10 +76,20 @@ jobs:
             git fetch --no-tags --quiet origin "${HEAD_SHA}"
           fi
 
+      # The script runs from the base branch checkout, never from the pull request.
+      - name: pick the scan base (an upstream tag the pull request merges, or the base)
+        id: scan-base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sha=$(.github/leak-gate/upstream-base.sh "${BASE_SHA}" "${HEAD_SHA}")
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
       - name: scan the added lines, the messages and the text
         env:
           GOAT_LEAK_NEEDLES: ${{ secrets.GOAT_LEAK_NEEDLES }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.scan-base.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
