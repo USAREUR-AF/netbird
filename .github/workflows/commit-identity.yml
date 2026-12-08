@@ -11,11 +11,17 @@
 # comment can clear the status without a new push. The check looks forward
 # only: commits made before its start time are not read.
 #
+# A pull request that merges an upstream NetBird release is judged on the
+# commits over that release's tag (COMMITS_BASE), picked by the same script as
+# the leak gate (.github/leak-gate/upstream-base.sh, from the default branch),
+# so upstream authors' commits are not read as the fork's.
+#
 # pull_request_target and issue_comment run this file as it is on the default
 # branch. The pull request's code is never checked out, built or run: the
-# script reads commit metadata and comments from the API, and the only
-# checkout is of the check itself from goatcore main. No value from the event
-# is interpolated into a shell line.
+# script reads commit metadata and comments from the API. The checkouts are of
+# the check itself from goatcore main and of this repository's default branch;
+# the pull request's commits are fetched only as data, to pick the base. No
+# value from the event is interpolated into a shell line.
 name: commit-identity
 
 on:
@@ -49,6 +55,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # No `ref`: under pull_request_target and issue_comment that is the
+      # default branch, never the pull request.
+      - name: check out the default branch
+        if: github.event_name != 'merge_group'
+        # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: pick the commit base (an upstream tag the pull request merges)
+        id: commits-base
+        if: github.event_name != 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          shas=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '"\(.base.sha) \(.head.sha)"')
+          base=${shas% *}
+          head=${shas#* }
+          git fetch --no-tags --quiet origin "${base}" "+refs/pull/${PR_NUMBER}/head:refs/commit-identity/head"
+          picked=$(.github/leak-gate/upstream-base.sh "${base}" "${head}")
+          if [ "${picked}" != "${base}" ]; then
+            echo "sha=${picked}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: the check, from goatcore main
         # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -65,4 +97,5 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           MERGE_GROUP_SHA: ${{ github.event.merge_group.head_sha }}
+          COMMITS_BASE: ${{ steps.commits-base.outputs.sha }}
         run: python3 .goatcore-identity/.github/commit-identity/check.py
