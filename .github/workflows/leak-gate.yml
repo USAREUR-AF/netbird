@@ -25,7 +25,7 @@
 name: leak-gate
 
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] PR code is fetched as data only, never checked out or run
+  pull_request_target:
     # `labeled` lets an owner make the gate run on a pull request without a
     # push: add any label.
     types: [opened, synchronize, reopened, ready_for_review, edited, labeled]

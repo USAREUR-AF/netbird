@@ -25,11 +25,11 @@
 name: commit-identity
 
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] PR code is fetched as data only, never checked out or run
+  pull_request_target:
     # `labeled` lets an owner make the check run on a pull request that was
     # opened before the ruleset existed, without a push: add any label.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-  issue_comment: # zizmor: ignore[dangerous-triggers] reads comments from the API; no PR code runs
+  issue_comment:
     types: [created, deleted]
   merge_group:
 

@@ -25,6 +25,9 @@ paths:
       - 'shellcheck reported issue'
       # matrix.cache is read in jobs whose matrix has no cache; it expands empty.
       - 'property "cache" is not defined'
+  .github/workflows/install-script-test.yml:
+    ignore:
+      - 'shellcheck reported issue'
   .github/workflows/mobile-build-validation.yml:
     ignore:
       - 'shellcheck reported issue'

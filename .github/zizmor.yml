@@ -15,3 +15,12 @@ rules:
   cache-poisoning:
     ignore:
       - release.yml
+  # pull_request_target / issue_comment in the three goat-authored gates.
+  # Each fetches the pull request's commits as data and runs only scripts from
+  # this repository's default branch and goatcore main; nothing from the pull
+  # request is checked out, built or run (see each file's header).
+  dangerous-triggers:
+    ignore:
+      - commit-identity.yml
+      - contributor-trust.yml
+      - leak-gate.yml

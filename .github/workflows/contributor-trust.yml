@@ -8,7 +8,7 @@
 name: contributor-trust
 
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] PR code is fetched as data only, never checked out or run
+  pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions:
@@ -29,14 +29,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: this repository's sensitive paths, from the base branch
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           sparse-checkout: .github/contributor-trust
           persist-credentials: false
 
       - name: the check, from goatcore main
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v4
         with:
           repository: USAREUR-AF/goatcore
           ref: main
