@@ -1,0 +1,36 @@
+# Dependabot keeps the commit pins on actions and the Go modules current.
+# Action references are full commit SHAs with the version in a trailing
+# comment; Dependabot moves the SHA and the comment together. Updates wait
+# seven days after a release (cooldown) and arrive as one grouped PR per
+# ecosystem, so an upstream sync and a bump do not compete file by file.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "[infrastructure] chore(deps)"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /client/internal/metrics/infra/ingest
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      go-modules:
+        patterns: ["*"]
+    commit-message:
+      prefix: "[misc] chore(deps)"
+    open-pull-requests-limit: 5

@@ -1,0 +1,26 @@
+# zizmor configuration: findings accepted with a reason. Anything at medium
+# severity or above that is not listed here, or ignored inline with a reason,
+# fails the workflow-lint job.
+rules:
+  # actions/checkout keeps the job token in .git/config. No job uploads the
+  # checkout or .git as an artifact (uploads are dist/, release files and
+  # installer binaries), the runners are ephemeral, and the repository's
+  # default token is read-only.
+  artipacked:
+    disable: true
+  # The three cached jobs in release.yml run only in the upstream repository
+  # (`if: github.repository == 'netbirdio/netbird'`), never in this fork.
+  # The file follows upstream; changing its caching would only add merge
+  # conflicts on each upstream sync.
+  cache-poisoning:
+    ignore:
+      - release.yml
+  # pull_request_target / issue_comment in the three goat-authored gates.
+  # Each fetches the pull request's commits as data and runs only scripts from
+  # this repository's default branch and goatcore main; nothing from the pull
+  # request is checked out, built or run (see each file's header).
+  dangerous-triggers:
+    ignore:
+      - commit-identity.yml
+      - contributor-trust.yml
+      - leak-gate.yml

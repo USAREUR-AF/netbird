@@ -11,12 +11,15 @@ concurrency:
 
 # Receiving workflows (cloud sync-tag, mobile bump-netbird) expect the short
 # tag form (e.g. v0.30.0), not refs/tags/v0.30.0 — github.ref_name, not github.ref.
+permissions:
+  contents: read
+
 jobs:
   trigger_sync_tag:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger release tag sync
-        uses: benc-uk/workflow-dispatch@v1
+        uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
         with:
           workflow: sync-tag.yml
           ref: main

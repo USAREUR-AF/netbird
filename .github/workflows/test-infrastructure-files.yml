@@ -15,6 +15,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || github.actor_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   test-docker-compose:
     runs-on: ubuntu-latest
@@ -23,7 +26,7 @@ jobs:
         store: [ 'sqlite', 'postgres', 'mysql' ]
     services:
       postgres:
-        image: ${{ (matrix.store == 'postgres') && 'postgres' || '' }}
+        image: ${{ (matrix.store == 'postgres') && 'postgres:latest@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e' || '' }}
         env:
           POSTGRES_USER: netbird
           POSTGRES_PASSWORD: postgres
@@ -35,7 +38,7 @@ jobs:
         ports:
           - 5432:5432
       mysql:
-        image: ${{ (matrix.store == 'mysql') && 'mysql' || '' }}
+        image: ${{ (matrix.store == 'mysql') && 'mysql:latest@sha256:93c94e990e630c23f5ad4858b2c0484db7679c931b5cde924783c0cdc312223e' || '' }}
         env:
           MYSQL_USER: netbird
           MYSQL_PASSWORD: mysql
@@ -68,15 +71,15 @@ jobs:
         run: sudo apt-get install -y curl
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: "go.mod"
 
       - name: Cache Go modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/go/pkg/mod
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
@@ -254,7 +257,7 @@ jobs:
         run: sudo apt-get install -y jq
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: run script with Zitadel PostgreSQL
         run: NETBIRD_DOMAIN=use-ip bash -x infrastructure_files/getting-started-with-zitadel.sh
