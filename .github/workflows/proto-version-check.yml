@@ -5,6 +5,10 @@ on:
     paths:
       - "**/*.pb.go"
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   check-proto-versions:
     runs-on: ubuntu-latest

@@ -1,0 +1,39 @@
+# actionlint configuration.
+#
+# The workflows ignored below come from upstream NetBird and are carried as
+# upstream wrote them, so each upstream sync merges without conflicts. Their
+# shellcheck findings (unquoted variables and similar style findings) and the
+# listed expression findings are upstream's; they are fixed upstream or not at
+# all. Workflows this fork adds (commit-identity, contributor-trust, leak-gate,
+# leak-gate-test, sync-upstream, workflow-lint, dependency-review) are linted in
+# full.
+self-hosted-runner:
+  # GitHub-hosted larger runner used by upstream's release job.
+  labels:
+    - ubuntu-24.04-8-core
+paths:
+  .github/workflows/docs-ack.yml:
+    ignore:
+      - 'shellcheck reported issue'
+  .github/workflows/golang-test-darwin.yml:
+    ignore:
+      - 'shellcheck reported issue'
+      # matrix.store is read in a job whose matrix has no store; it expands empty.
+      - 'property "store" is not defined'
+  .github/workflows/golang-test-linux.yml:
+    ignore:
+      - 'shellcheck reported issue'
+      # matrix.cache is read in jobs whose matrix has no cache; it expands empty.
+      - 'property "cache" is not defined'
+  .github/workflows/mobile-build-validation.yml:
+    ignore:
+      - 'shellcheck reported issue'
+  .github/workflows/release.yml:
+    ignore:
+      - 'shellcheck reported issue'
+  .github/workflows/test-infrastructure-files.yml:
+    ignore:
+      - 'shellcheck reported issue'
+  .github/workflows/wasm-build-validation.yml:
+    ignore:
+      - 'shellcheck reported issue'

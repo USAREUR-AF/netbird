@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || github.actor_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   release_freebsd_port:
     name: "FreeBSD Port / Build & Test"
@@ -117,6 +120,8 @@ jobs:
     # Skip on forks: the release pipeline needs Docker Hub, GHCR, GPG, Homebrew,
     # and package-repo secrets that only the upstream netbirdio org has.
     if: github.repository == 'netbirdio/netbird'
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04-8-core
     outputs:
       release_artifact_url: ${{ steps.upload_release.outputs.artifact-url }}
@@ -315,6 +320,8 @@ jobs:
   release_ui:
     # Skip on forks: same reason as the `release` job above.
     if: github.repository == 'netbirdio/netbird'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       release_ui_artifact_url: ${{ steps.upload_release_ui.outputs.artifact-url }}
@@ -418,6 +425,8 @@ jobs:
   release_ui_darwin:
     # Skip on forks: same reason as the `release` job above.
     if: github.repository == 'netbirdio/netbird'
+    permissions:
+      contents: write
     runs-on: macos-latest
     outputs:
       release_ui_darwin_artifact_url: ${{ steps.upload_release_ui_darwin.outputs.artifact-url }}

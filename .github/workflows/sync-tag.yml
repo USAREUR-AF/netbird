@@ -11,6 +11,9 @@ concurrency:
 
 # Receiving workflows (cloud sync-tag, mobile bump-netbird) expect the short
 # tag form (e.g. v0.30.0), not refs/tags/v0.30.0 — github.ref_name, not github.ref.
+permissions:
+  contents: read
+
 jobs:
   trigger_sync_tag:
     runs-on: ubuntu-latest
