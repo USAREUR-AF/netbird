@@ -29,14 +29,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: this repository's sensitive paths, from the base branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           sparse-checkout: .github/contributor-trust
           persist-credentials: false
 
       - name: the check, from goatcore main
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: USAREUR-AF/goatcore
           ref: main
