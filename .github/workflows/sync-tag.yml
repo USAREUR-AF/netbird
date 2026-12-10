@@ -11,6 +11,9 @@ concurrency:
 
 # The receiving bump-netbird workflows expect the short tag form
 # (e.g. v0.30.0), not refs/tags/v0.30.0 — github.ref_name, not github.ref.
+permissions:
+  contents: read
+
 jobs:
   trigger_dashboard_bump:
     runs-on: ubuntu-latest

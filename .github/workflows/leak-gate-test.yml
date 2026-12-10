@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 U.S. Federal Government (in countries where recognized)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Tests the leak gate's choice of scan base (.github/leak-gate/upstream-base.sh)
+# with the gate's own scanner, taken from goatcore main as the gate takes it.
+name: leak-gate-test
+
+on:
+  pull_request:
+    paths:
+      - ".github/leak-gate/**"
+      - ".github/workflows/leak-gate.yml"
+      - ".github/workflows/leak-gate-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-base:
+    name: leak-gate upstream base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: the scanner, from goatcore main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: USAREUR-AF/goatcore
+          ref: main
+          path: .goatcore-leak-gate
+          sparse-checkout: .github/leak-gate
+          persist-credentials: false
+
+      - name: test
+        run: .github/leak-gate/test-upstream-base.sh .goatcore-leak-gate/.github/leak-gate/scan-diff.py

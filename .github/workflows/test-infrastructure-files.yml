@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || github.actor_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   test-docker-compose:
     runs-on: ubuntu-latest
@@ -24,7 +27,7 @@ jobs:
         store: ["sqlite", "postgres"]
     services:
       postgres:
-        image: ${{ (matrix.store == 'postgres') && 'postgres' || '' }}
+        image: ${{ (matrix.store == 'postgres') && 'postgres:latest@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e' || '' }}
         env:
           POSTGRES_USER: netbird
           POSTGRES_PASSWORD: postgres
