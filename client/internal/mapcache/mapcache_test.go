@@ -59,10 +59,11 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 
 	s.SetLogin(&mgmProto.LoginResponse{
 		NetbirdConfig: &mgmProto.NetbirdConfig{
-			Signal: &mgmProto.HostConfig{Uri: "signal.example:443", Protocol: mgmProto.HostConfig_HTTPS},
-			Relay:  &mgmProto.RelayConfig{Urls: []string{"rels://relay.example:443"}, TokenPayload: "payload", TokenSignature: "sig"},
-			Turns:  []*mgmProto.ProtectedHostConfig{{HostConfig: &mgmProto.HostConfig{Uri: "turn:turn.example"}, User: "u", Password: "p"}},
-			Flow:   &mgmProto.FlowConfig{Url: "flow.example", TokenPayload: "fp", TokenSignature: "fs"},
+			Signal:    &mgmProto.HostConfig{Uri: "signal.example:443", Protocol: mgmProto.HostConfig_HTTPS},
+			Relay:     &mgmProto.RelayConfig{Urls: []string{"rels://relay.example:443"}, TokenPayload: "payload", TokenSignature: "sig"},
+			Turns:     []*mgmProto.ProtectedHostConfig{{HostConfig: &mgmProto.HostConfig{Uri: "turn:turn.example"}, User: "u", Password: "p"}},
+			Flow:      &mgmProto.FlowConfig{Url: "flow.example", TokenPayload: "fp", TokenSignature: "fs"},
+			AuthToken: []byte("auth-token"),
 		},
 		PeerConfig: &mgmProto.PeerConfig{Address: "198.51.100.1/24"},
 	})
@@ -92,6 +93,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	assert.Empty(t, login.GetNetbirdConfig().GetRelay().GetTokenSignature(), "relay token must not be cached")
 	assert.Empty(t, login.GetNetbirdConfig().GetFlow().GetTokenPayload(), "flow token must not be cached")
 	assert.Empty(t, login.GetNetbirdConfig().GetTurns()[0].GetPassword(), "TURN password must not be cached")
+	assert.Empty(t, login.GetNetbirdConfig().GetAuthToken(), "signal/relay auth token must not be cached")
 	assert.Equal(t, "a.example", login.GetPeerConfig().GetFqdn(), "peer config follows the latest map")
 
 	eps := e.DirectEndpoints()

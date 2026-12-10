@@ -5,7 +5,8 @@
 // key, the serial, the signer's clock, the refresh interval and the network map
 // in protobuf wire form) encoded once by the signer as JSON. The Ed25519
 // signature (FIPS 186-5) covers exactly those bytes behind a domain string, so
-// the client never re-encodes what it verifies.
+// the client never re-encodes what it verifies. Only the network map is
+// signed: the other SyncResponse fields are not in the envelope.
 //
 // The signed map travels in field 1001 of the SyncResponse as a field the
 // upstream schema does not declare. Protobuf keeps undeclared fields through
@@ -102,10 +103,9 @@ func KeyID(pub ed25519.PublicKey) string {
 	return "ed25519-" + hex.EncodeToString(sum[:8])
 }
 
+// signedBytes returns Domain, a zero byte, then envelope: the bytes the signature covers.
 func signedBytes(envelope []byte) []byte {
-	out := make([]byte, 0, len(Domain)+1+len(envelope))
-	out = append(out, Domain...)
-	out = append(out, 0)
+	out := append([]byte(Domain), 0)
 	return append(out, envelope...)
 }
 

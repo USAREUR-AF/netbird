@@ -15,6 +15,9 @@ paths:
   .github/workflows/docs-ack.yml:
     ignore:
       - 'shellcheck reported issue'
+  .github/workflows/frontend-ui.yml:
+    ignore:
+      - 'shellcheck reported issue'
   .github/workflows/golang-test-darwin.yml:
     ignore:
       - 'shellcheck reported issue'
@@ -29,6 +32,9 @@ paths:
     ignore:
       - 'shellcheck reported issue'
   .github/workflows/mobile-build-validation.yml:
+    ignore:
+      - 'shellcheck reported issue'
+  .github/workflows/no-new-replace.yml:
     ignore:
       - 'shellcheck reported issue'
   .github/workflows/release.yml:

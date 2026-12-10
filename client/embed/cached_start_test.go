@@ -80,7 +80,7 @@ func TestStartFromCachedMapIsQuick(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	cfg, err := profilemanager.ReadConfig(configPath)
+	cfg, err := profilemanager.ReadConfigOrDefault(configPath)
 	require.NoError(t, err)
 	key, err := wgtypes.ParseKey(cfg.PrivateKey)
 	require.NoError(t, err)

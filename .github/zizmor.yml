@@ -15,6 +15,18 @@ rules:
   cache-poisoning:
     ignore:
       - release.yml
+      # Upstream v0.85.0 added `release-*` push branches to these test and
+      # build workflows, which makes zizmor treat them as publishing. None of
+      # them publishes anything: they build and test, and the fork's release
+      # jobs run only in the upstream repository. Kept as upstream wrote them.
+      - check-license-dependencies.yml
+      - frontend-ui.yml
+      - golang-test-darwin.yml
+      - golang-test-linux.yml
+      - golang-test-windows.yml
+      - mobile-build-validation.yml
+      - test-infrastructure-files.yml
+      - wasm-build-validation.yml
   # pull_request_target / issue_comment in the three goat-authored gates.
   # Each fetches the pull request's commits as data and runs only scripts from
   # this repository's default branch and goatcore main; nothing from the pull
@@ -24,3 +36,9 @@ rules:
       - commit-identity.yml
       - contributor-trust.yml
       - leak-gate.yml
+      # Upstream's release announcements (workflow_run on Release). They check
+      # out nothing, run no code from a pull request, and post with secrets
+      # only the upstream repository holds; forum.yml's job runs only on the
+      # release event.
+      - discord-release.yml
+      - forum.yml
