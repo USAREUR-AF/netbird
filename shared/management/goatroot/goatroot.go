@@ -156,10 +156,9 @@ type Signed struct {
 // Doc returns the decoded document.
 func (s *Signed) Doc() *Document { return s.doc }
 
+// signedBytes returns Domain, a zero byte, then doc: the bytes the signature covers.
 func signedBytes(doc []byte) []byte {
-	out := make([]byte, 0, len(Domain)+1+len(doc))
-	out = append(out, Domain...)
-	out = append(out, 0)
+	out := append([]byte(Domain), 0)
 	return append(out, doc...)
 }
 

@@ -143,3 +143,16 @@ func TestStoreLoadAndSyncResponseField(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, none)
 }
+
+// The signed bytes are the domain string, one zero byte and the document, in
+// that order; a verifier in another codebase rebuilds them the same way.
+func TestSignedBytesLayout(t *testing.T) {
+	doc := []byte(`{"goatnet_id":"g"}`)
+	require.Equal(t, append([]byte("goat-root-document-v1\x00"), doc...), signedBytes(doc))
+	require.Equal(t, []byte("goat-root-document-v1\x00"), signedBytes(nil))
+
+	// Two results never share a backing array.
+	a, b := signedBytes([]byte("a")), signedBytes([]byte("b"))
+	a[0] = 'X'
+	require.Equal(t, byte('g'), b[0])
+}
