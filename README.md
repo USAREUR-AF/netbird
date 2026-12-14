@@ -1,3 +1,11 @@
+## USAREUR-AF fork of NetBird
+
+[goat-client](https://github.com/USAREUR-AF/goat-client) uses this fork for its embedded NetBird client.
+Check the `replace` directive in [goat-client’s go.mod](https://github.com/USAREUR-AF/goat-client/blob/main/go.mod)
+for the revision to build against. Include that revision when reporting an integration issue to the goat-client maintainers.
+
+The installation, community links and badges below describe [upstream NetBird](https://github.com/netbirdio/netbird).
+For vulnerabilities, follow [the security policy](SECURITY.md).
 
 <div align="center">
   <p align="center">
